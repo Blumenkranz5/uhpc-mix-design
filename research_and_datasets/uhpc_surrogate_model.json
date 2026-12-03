@@ -1,0 +1,72 @@
+{
+  "metadata": {
+    "dataset": "04_uhpc_training_dataset_benchmark.csv",
+    "sample_count": 180,
+    "features": [
+      "cement",
+      "silica_fume",
+      "fly_ash",
+      "slag",
+      "quartz_powder",
+      "fine_sand",
+      "coarse_sand",
+      "water",
+      "sp",
+      "wb_ratio",
+      "fiber_ri",
+      "packing_density",
+      "wft_um",
+      "curing_maturity",
+      "gel_space_proxy"
+    ],
+    "description": "UHPC 配合比与力学性能轻量化前向预测权重文件"
+  },
+  "compressive_strength": {
+    "target": "28d_compressive_strength_mpa",
+    "r2": 0.5229101534185506,
+    "rmse": 15.939253534296382,
+    "mae": 13.339942510987182,
+    "intercept": 51.46840360645852,
+    "feature_weights": {
+      "cement": 0.0024959799344604445,
+      "silica_fume": 0.03457664566262875,
+      "fly_ash": 0.022436882902621007,
+      "slag": 0.006177439019113034,
+      "quartz_powder": 0.021040394162519085,
+      "fine_sand": -0.033423300224701746,
+      "coarse_sand": -0.008237146258807629,
+      "water": -0.13142974558642415,
+      "sp": 0.022006836519543476,
+      "wb_ratio": -307.65788866147085,
+      "fiber_ri": 5.854686614360118,
+      "packing_density": 176.38288047029394,
+      "wft_um": 2.302838102253993e-11,
+      "curing_maturity": 0.023842240909180773,
+      "gel_space_proxy": 2.123983171685712
+    }
+  },
+  "slump_flow": {
+    "target": "mini_slump_spread_mm",
+    "r2": 0.5825759036233942,
+    "rmse": 16.455391717720794,
+    "mae": 13.43836474189439,
+    "intercept": 677.3621534428847,
+    "feature_weights": {
+      "cement": -0.017898939768763035,
+      "silica_fume": -0.022817798441733664,
+      "fly_ash": -0.041780235714048986,
+      "slag": -0.029002798125849993,
+      "quartz_powder": 0.001199734101762846,
+      "fine_sand": 0.03782320074074625,
+      "coarse_sand": 0.010143323959346855,
+      "water": -0.05181085116311705,
+      "sp": 2.093720876251009,
+      "wb_ratio": 81.8312306031824,
+      "fiber_ri": -22.115308142468734,
+      "packing_density": 46.490120534309476,
+      "wft_um": -1.0581270373360144e-12,
+      "curing_maturity": -0.005412695687468582,
+      "gel_space_proxy": -3.5042081487563146
+    }
+  }
+}

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UHPC三维最紧密堆积配合比系统 - 模块化开发看板</title>
+  <link rel="stylesheet" href="./src/styles/main.css" />
+  <style>
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 md:p-6 select-none">
+  <div class="max-w-7xl mx-auto space-y-5">
+    <!-- 顶部标题与总体进度卡 -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[var(--primary)] text-[var(--primary-foreground)]">
+              Three.js + MAA 堆积模型
+            </span>
+            <h1 class="text-xl font-bold text-[var(--foreground)]">
+              UHPC最紧密堆积三维演示与配合比系统 · 任务看板
+            </h1>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            7大解耦模块 · 24项原子子任务 · 点击任务卡片状态按钮或勾选子任务即可实时更新开发进度（自动本地保存）
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-expand-all" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 transition">
+            展开/折叠子任务
+          </button>
+          <button id="btn-reset" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+            重置初始状态
+          </button>
+        </div>
+      </div>
+
+      <!-- 总体进度条与统计指标 -->
+      <div class="mt-4 pt-4 border-t border-[var(--border)] grid grid-cols-2 sm:grid-cols-5 gap-3 items-center">
+        <div class="col-span-2 sm:col-span-2 space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="font-medium text-[var(--foreground)]">总体研发完成度（按原子子任务计）</span>
+            <span id="overall-percent" class="font-bold text-[var(--primary)]">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-[var(--secondary)] rounded-full overflow-hidden">
+            <div id="overall-bar" class="h-full bg-[var(--primary)] transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 text-center">
+          <div class="text-xs text-[var(--muted-foreground)]">待开发 (To Do)</div>
+          <div id="stat-todo" class="text-base font-bold text-[var(--foreground)] mt-0.5">7</div>
+        </div>
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 text-center">
+          <div class="text-xs text-[var(--muted-foreground)]">进行中 (In Progress)</div>
+          <div id="stat-doing" class="text-base font-bold text-amber-500 mt-0.5">0</div>
+        </div>
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 text-center">
+          <div class="text-xs text-[var(--muted-foreground)]">已完成 (Done)</div>
+          <div id="stat-done" class="text-base font-bold text-emerald-500 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <!-- 模块筛选栏 -->
+      <div class="mt-4 flex flex-wrap items-center gap-1.5" id="module-filters">
+        <!-- JS动态生成筛选胶囊 -->
+      </div>
+    </div>
+
+    <!-- 三栏看板主体 -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- 待开发列 -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border)]">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">待开发 (To Do)</h2>
+          </div>
+          <span id="badge-todo" class="px-2 py-0.5 text-xs rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">0</span>
+        </div>
+        <div id="col-todo" class="space-y-3 flex-1 custom-scroll"></div>
+      </div>
+
+      <!-- 进行中列 -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border)]">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">开发中 (In Progress)</h2>
+          </div>
+          <span id="badge-doing" class="px-2 py-0.5 text-xs rounded-full bg-amber-500/15 text-amber-500 font-medium">0</span>
+        </div>
+        <div id="col-doing" class="space-y-3 flex-1 custom-scroll"></div>
+      </div>
+
+      <!-- 已完成列 -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border)]">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">已完成 (Done)</h2>
+          </div>
+          <span id="badge-done" class="px-2 py-0.5 text-xs rounded-full bg-emerald-500/15 text-emerald-500 font-medium">0</span>
+        </div>
+        <div id="col-done" class="space-y-3 flex-1 custom-scroll"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'uhpc_3d_kanban_v1';
+
+    const INITIAL_TASKS = [
+      {
+        id: 'M1',
+        moduleCode: 'M1',
+        title: '基础脚手架与中心状态总线',
+        file: 'src/core/store.js',
+        priority: 'P0 · 底座基石',
+        isolationNote: '零外部业务依赖，定义全局标准 Schema 与事件发布订阅',
+        status: 'done',
+        subtasks: [
+          { id: 'm1-1', text: '搭建三栏式响应式工程界面布局 (左参数/中3D/右图表)', done: true },
+          { id: 'm1-2', text: '实现响应式 Store 与 EventBus 发布订阅通信总线', done: true },
+          { id: 'm1-3', text: '内置 3 套经典 UHPC 基准配方库 (C120标准/生态型/高韧性)', done: true }
+        ]
+      },
+      {
+        id: 'M2',
+        moduleCode: 'M2',
+        title: '原材料参数与级配交互面板',
+        file: 'src/ui/materialPanel.js',
+        priority: 'P1 · 交互输入',
+        isolationNote: '仅读写 M1 Store，无需感知 Three.js 或数学引擎实现',
+        status: 'done',
+        subtasks: [
+          { id: 'm2-1', text: '粉料(水泥/硅灰/粉煤灰/石英粉)粒径 D10/D50/D90 与掺量滑块', done: true },
+          { id: 'm2-2', text: '骨料(粗细石英砂)多级筛分参数与密度配置组件', done: true },
+          { id: 'm2-3', text: '水胶比(W/B)与高效减水剂(固含量/减水率)液相控制面板', done: true },
+          { id: 'm2-4', text: '钢纤维形状(平直/端钩/波浪)、长径比及体积掺量(0~4%)调节器', done: true }
+        ]
+      },
+      {
+        id: 'M3',
+        moduleCode: 'M3',
+        title: 'MAA最紧密堆积与配比优化引擎',
+        file: 'src/engine/maaPackingMath.js',
+        priority: 'P0 · 核心算法',
+        isolationNote: '纯数学函数模块，可独立使用控制台或单元测试验证',
+        status: 'done',
+        subtasks: [
+          { id: 'm3-1', text: 'Rosin-Rammler 连续粒径分布函数与对数筛孔插值器', done: true },
+          { id: 'm3-2', text: 'Modified Andreasen & Andersen (MAA) 目标曲线生成器 (q=0.19~0.25)', done: true },
+          { id: 'm3-3', text: '多材料合成级配曲线计算、拟合优度 R² 与残差 RSS 评估', done: true },
+          { id: 'm3-4', text: '基于梯度投影/单纯形法的“一键最优紧密堆积配比”自动反算器', done: true },
+          { id: 'm3-5', text: '堆积密实度 φ、空隙率、比表面积 SSA 与平均水膜厚度 WFT 计算', done: true }
+        ]
+      },
+      {
+        id: 'M4',
+        moduleCode: 'M4',
+        title: '三维颗粒与钢纤维空间堆积生成器',
+        file: 'src/engine/spatialPacker.js',
+        priority: 'P0 · 空间物理',
+        isolationNote: '输入体积分数，输出 TypedArray 粒子坐标与纤维矩阵',
+        status: 'done',
+        subtasks: [
+          { id: 'm4-1', text: '多尺度 RVE 容器粒径分档采样器 (粗砂->细砂->水泥->硅灰代表性截断)', done: true },
+          { id: 'm4-2', text: '从大到小序列蒙特卡洛投放与空间网格哈希 (Spatial Hash) 碰撞加速', done: true },
+          { id: 'm4-3', text: 'PBD 位置动力学重力沉降与向心紧密堆积松弛迭代算法', done: true },
+          { id: 'm4-4', text: '钢纤维三维随机取向投放与骨料-纤维干涉避让算法', done: true }
+        ]
+      },
+      {
+        id: 'M5',
+        moduleCode: 'M5',
+        title: 'Three.js 高性能多尺度实例化渲染器',
+        file: 'src/render/threeScene.js',
+        priority: 'P0 · 三维引擎',
+        isolationNote: '仅接收 Float32Array 缓冲区进行 WebGL 渲染',
+        status: 'done',
+        subtasks: [
+          { id: 'm5-1', text: 'Three.js 场景、正交/透视相机、OrbitControls 与 PBR 环境光搭建', done: true },
+          { id: 'm5-2', text: '基于 InstancedMesh 的万级球体颗粒批次渲染与分类着色', done: true },
+          { id: 'm5-3', text: '平直/端钩/波浪型钢纤维三维参数化几何体与金属材质渲染', done: true },
+          { id: 'm5-4', text: '颗粒表面半透明水膜 + 减水剂吸附层双层壳体可视化效果', done: true }
+        ]
+      },
+      {
+        id: 'M6',
+        moduleCode: 'M6',
+        title: '级配拟合曲线与配合比理论看板',
+        file: 'src/ui/chartsDashboard.js',
+        priority: 'P1 · 数据可视',
+        isolationNote: '仅订阅 M3 计算结果，负责 2D 科学图表与报告导出',
+        status: 'done',
+        subtasks: [
+          { id: 'm6-1', text: 'Canvas 2D 半对数坐标系 MAA 目标曲线 vs 实际合成曲线对比图', done: true },
+          { id: 'm6-2', text: '密实度、空隙率、水膜厚度(WFT)、扩展度预测实时仪表卡', done: true },
+          { id: 'm6-3', text: '单方 UHPC (1m³) 各材料质量/体积占比堆叠图与 JSON/CSV 配方导出', done: true }
+        ]
+      },
+      {
+        id: 'M7',
+        moduleCode: 'M7',
+        title: '三维剖切、爆炸图与堆积过程动画控制',
+        file: 'src/render/interactionController.js',
+        priority: 'P2 · 增强演示',
+        isolationNote: '通过修改材质 ClippingPlane 与插值参数驱动视觉演示',
+        status: 'done',
+        subtasks: [
+          { id: 'm7-1', text: '“松散悬浮状态 -> 振捣紧密堆积状态”平滑过渡物理动画控制器', done: true },
+          { id: 'm7-2', text: 'X/Y/Z 三轴动态剖切面 (Clipping Plane) 实时观察内部空隙填充结构', done: true },
+          { id: 'm7-3', text: '按材料类型(骨料/水泥/硅灰/钢纤维/水膜)独立开关显隐、透明度与爆炸视图', done: true }
+        ]
+      }
+    ];
+
+    let tasks = [];
+    let currentFilter = 'ALL';
+    let collapseSubtasks = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          tasks = JSON.parse(raw);
+          return;
+        }
+      } catch (e) {}
+      tasks = JSON.parse(JSON.stringify(INITIAL_TASKS));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      } catch (e) {}
+    }
+
+    function syncTaskStatusFromSubtasks(task) {
+      const total = task.subtasks.length;
+      const doneCount = task.subtasks.filter(s => s.done).length;
+      if (doneCount === 0 && task.status === 'done') {
+        task.status = 'todo';
+      } else if (doneCount === total) {
+        task.status = 'done';
+      } else if (doneCount > 0 && task.status === 'todo') {
+        task.status = 'doing';
+      }
+    }
+
+    window.toggleSubtask = function(taskId, subId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+      const sub = task.subtasks.find(s => s.id === subId);
+      if (!sub) return;
+      sub.done = !sub.done;
+      syncTaskStatusFromSubtasks(task);
+      saveState();
+      render();
+    };
+
+    window.moveTaskStatus = function(taskId, newStatus) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.status = newStatus;
+      if (newStatus === 'done') {
+        task.subtasks.forEach(s => (s.done = true));
+      } else if (newStatus === 'todo') {
+        task.subtasks.forEach(s => (s.done = false));
+      }
+      saveState();
+      render();
+    };
+
+    window.setFilter = function(code) {
+      currentFilter = code;
+      render();
+    };
+
+    function renderFilters() {
+      const container = document.getElementById('module-filters');
+      const modules = ['ALL', ...tasks.map(t => t.moduleCode)];
+      container.innerHTML = modules.map(code => {
+        const active = currentFilter === code;
+        const label = code === 'ALL' ? '全部模块 (7)' : `${code}`;
+        return `
+          <button onclick="setFilter('${code}')"
+            class="px-2.5 py-1 text-xs font-medium rounded-lg border transition ${
+              active
+                ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                : 'bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]'
+            }">
+            ${label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function createCardHTML(task) {
+      const totalSub = task.subtasks.length;
+      const doneSub = task.subtasks.filter(s => s.done).length;
+      const pct = Math.round((doneSub / totalSub) * 100);
+
+      const statusButtons = [
+        { key: 'todo', label: '待开发' },
+        { key: 'doing', label: '开发中' },
+        { key: 'done', label: '已完成' }
+      ].map(btn => {
+        const isCurrent = task.status === btn.key;
+        return `
+          <button onclick="moveTaskStatus('${task.id}', '${btn.key}')"
+            class="px-2 py-0.5 text-xs rounded border transition ${
+              isCurrent
+                ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold'
+                : 'bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]'
+            }">
+            ${btn.label}
+          </button>
+        `;
+      }).join('');
+
+      const subtasksHTML = collapseSubtasks ? '' : `
+        <div class="mt-3 pt-2.5 border-t border-[var(--border)] space-y-1.5">
+          ${task.subtasks.map(sub => `
+            <label class="flex items-start gap-2 text-xs cursor-pointer group">
+              <input type="checkbox" ${sub.done ? 'checked' : ''}
+                onchange="toggleSubtask('${task.id}', '${sub.id}')"
+                class="mt-0.5 rounded border-[var(--border)] accent-[var(--primary)] cursor-pointer" />
+              <span class="${sub.done ? 'line-through text-[var(--muted-foreground)]' : 'text-[var(--foreground)] group-hover:opacity-80'}">
+                ${sub.text}
+              </span>
+            </label>
+          `).join('')}
+        </div>
+      `;
+
+      return `
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 shadow-sm hover:border-[var(--primary)] transition">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 text-xs font-bold rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+                ${task.moduleCode}
+              </span>
+              <span class="text-xs text-[var(--muted-foreground)] font-mono">${task.file}</span>
+            </div>
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">${task.priority}</span>
+          </div>
+
+          <h3 class="text-sm font-semibold text-[var(--foreground)] mt-2">${task.title}</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">解耦边界：${task.isolationNote}</p>
+
+          <!-- 模块内部进度条 -->
+          <div class="mt-2.5 space-y-1">
+            <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+              <span>子任务进度 (${doneSub}/${totalSub})</span>
+              <span class="font-semibold text-[var(--foreground)]">${pct}%</span>
+            </div>
+            <div class="w-full h-1.5 bg-[var(--secondary)] rounded-full overflow-hidden">
+              <div class="h-full bg-[var(--primary)] transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+
+          ${subtasksHTML}
+
+          <div class="mt-3 pt-2.5 border-t border-[var(--border)] flex items-center justify-between">
+            <span class="text-xs text-[var(--muted-foreground)]">流转状态：</span>
+            <div class="flex items-center gap-1">
+              ${statusButtons}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      renderFilters();
+
+      const filtered = currentFilter === 'ALL'
+        ? tasks
+        : tasks.filter(t => t.moduleCode === currentFilter);
+
+      const todoList = filtered.filter(t => t.status === 'todo');
+      const doingList = filtered.filter(t => t.status === 'doing');
+      const doneList = filtered.filter(t => t.status === 'done');
+
+      document.getElementById('col-todo').innerHTML = todoList.length
+        ? todoList.map(createCardHTML).join('')
+        : '<div class="text-xs text-[var(--muted-foreground)] text-center py-8">暂无待开发模块</div>';
+
+      document.getElementById('col-doing').innerHTML = doingList.length
+        ? doingList.map(createCardHTML).join('')
+        : '<div class="text-xs text-[var(--muted-foreground)] text-center py-8">点击左侧卡片“开发中”或勾选子任务流转至此</div>';
+
+      document.getElementById('col-done').innerHTML = doneList.length
+        ? doneList.map(createCardHTML).join('')
+        : '<div class="text-xs text-[var(--muted-foreground)] text-center py-8">完成全部子任务后自动归档至此</div>';
+
+      document.getElementById('badge-todo').textContent = todoList.length;
+      document.getElementById('badge-doing').textContent = doingList.length;
+      document.getElementById('badge-done').textContent = doneList.length;
+
+      // 全局统计
+      const allTodo = tasks.filter(t => t.status === 'todo').length;
+      const allDoing = tasks.filter(t => t.status === 'doing').length;
+      const allDone = tasks.filter(t => t.status === 'done').length;
+
+      document.getElementById('stat-todo').textContent = `${allTodo} 个模块`;
+      document.getElementById('stat-doing').textContent = `${allDoing} 个模块`;
+      document.getElementById('stat-done').textContent = `${allDone} 个模块`;
+
+      const totalSubtasks = tasks.reduce((acc, t) => acc + t.subtasks.length, 0);
+      const completedSubtasks = tasks.reduce(
+        (acc, t) => acc + t.subtasks.filter(s => s.done).length,
+        0
+      );
+      const overallPct = totalSubtasks ? Math.round((completedSubtasks / totalSubtasks) * 100) : 0;
+
+      document.getElementById('overall-percent').textContent = `${overallPct}% (${completedSubtasks}/${totalSubtasks})`;
+      document.getElementById('overall-bar').style.width = `${overallPct}%`;
+    }
+
+    document.getElementById('btn-expand-all').addEventListener('click', () => {
+      collapseSubtasks = !collapseSubtasks;
+      render();
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      tasks = JSON.parse(JSON.stringify(INITIAL_TASKS));
+      saveState();
+      render();
+    });
+
+    loadState();
+    render();
+  </script>
+</body>
+</html>

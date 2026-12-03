@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UHPC最紧密堆积三维可视化与配合比设计系统</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%2338bdf8'/></svg>" />
+  <!-- 本地离线工程样式 (零外部网络依赖) -->
+  <link rel="stylesheet" href="./src/styles/main.css" />
+
+  <!-- ES 模块依赖映射表 (本地离线优先，零外部网络依赖) -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.js",
+      "three/addons/controls/OrbitControls.js": "./vendor/OrbitControls.js"
+    }
+  }
+  </script>
+</head>
+
+<body class="bg-slate-950 text-slate-100 h-screen w-screen flex flex-col overflow-hidden font-sans">
+  <!-- 顶部系统导航栏 -->
+  <header class="h-13 bg-slate-900/90 border-b border-slate-800 px-4 flex items-center justify-between flex-shrink-0 z-30">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-600 to-blue-500 flex items-center justify-center shadow-lg shadow-cyan-500/20 flex-shrink-0">
+        <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <h1 class="text-base font-bold tracking-tight text-white flex items-center gap-2">
+          UHPC 连续颗粒最紧密堆积与配合比设计系统
+        </h1>
+        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+          MAA + CPM 连续级配
+        </span>
+      </div>
+    </div>
+
+    <!-- 右侧工具入口与看板跳转 -->
+    <div class="flex items-center gap-2.5">
+      <a href="./ui_live_board.html" target="_blank" class="px-3 py-1 text-xs rounded-lg border border-cyan-500/40 bg-cyan-950/60 text-cyan-300 hover:text-white hover:border-cyan-400 transition flex items-center gap-1.5 shadow-sm font-medium">
+        <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+        </svg>
+        <span>UI 实时协同看板</span>
+      </a>
+      <a href="./uhpc_todo_kanban.html" target="_blank" class="px-3 py-1 text-xs rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white hover:border-cyan-500 transition flex items-center gap-1.5 font-medium">
+        <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        <span>任务研发看板</span>
+      </a>
+      <a href="./TRAINING_DATA_PROVENANCE.md" target="_blank" class="px-3 py-1 text-xs rounded-lg border border-purple-500/40 bg-purple-950/60 text-purple-300 hover:text-white hover:border-purple-400 transition flex items-center gap-1.5 shadow-sm font-medium" title="查看 180 组基准数据、Mendeley Data 数据库与顶刊文献来源">
+        <svg class="w-3.5 h-3.5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+        <span>训练资料与文献溯源</span>
+      </a>
+      <div class="h-4 w-px bg-slate-750"></div>
+      <span class="text-xs text-emerald-400 font-mono flex items-center gap-1.5 font-semibold px-2 py-0.5 rounded bg-emerald-950/40 border border-emerald-800/50">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <span>60 FPS</span>
+      </span>
+    </div>
+  </header>
+
+  <!-- 三栏响应式工程布局核心主体 -->
+  <main class="flex-1 flex overflow-hidden">
+    <!-- 左栏：原材料参数与级配交互面板 (M2，可拖动调节宽度) + 底部常驻绝对体积修正栏 -->
+    <aside id="left-sidebar" style="width: 450px; min-width: 320px; max-width: 720px;" class="bg-slate-920 border-r border-slate-800 flex flex-col flex-shrink-0 z-20 overflow-hidden">
+      <div class="flex-1 overflow-y-auto p-3.5 custom-scroll">
+        <div id="material-panel-container"></div>
+      </div>
+      <div id="abs-vol-footer" class="flex-shrink-0 border-t border-slate-800 bg-slate-900/95 p-3"></div>
+    </aside>
+
+    <!-- 左栏宽度拖拽分隔条 -->
+    <div id="resizer-left" class="sidebar-resizer" title="左右拖动调节原材料栏宽度"></div>
+
+    <!-- 中栏：Three.js 三维高精渲染视口与动态剖切控制器 (M5 + M7) -->
+    <section class="flex-1 relative flex flex-col min-w-0 bg-slate-950">
+      <!-- 3D WebGL 画布容器 -->
+      <div id="three-viewport" class="w-full h-full relative cursor-grab active:cursor-grabbing"></div>
+
+      <!-- 视口顶部悬浮快捷控制栏与孔隙高亮图例 -->
+      <div class="absolute top-3 left-3 right-3 z-10 flex flex-col items-start gap-2 pointer-events-none">
+        <div class="flex flex-wrap items-center gap-1.5 w-full">
+          <button id="btn-camera-mode" class="glass-panel pointer-events-auto px-2.5 py-1 text-xs font-medium rounded-lg text-slate-200 hover:text-white transition flex items-center gap-1 shadow-md whitespace-nowrap">
+            <span>透视三维</span>
+          </button>
+          <button id="btn-reset-camera" class="glass-panel pointer-events-auto px-2.5 py-1 text-xs font-medium rounded-lg text-slate-200 hover:text-white transition shadow-md whitespace-nowrap" title="视角复位">
+            <span>视角复位</span>
+          </button>
+          <button id="btn-toggle-toolbox" class="glass-panel pointer-events-auto px-2.5 py-1 text-xs font-semibold rounded-lg text-cyan-300 hover:text-cyan-200 transition flex items-center gap-1.5 shadow-md border border-cyan-500/40 whitespace-nowrap">
+            <svg class="w-3.5 h-3.5 text-cyan-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            <span>剖切与图层抽屉</span>
+          </button>
+          <button id="btn-toggle-void-highlight" class="void-highlight-btn glass-panel pointer-events-auto px-2.5 py-1 text-xs font-semibold rounded-lg text-rose-300 hover:text-white transition flex items-center gap-1.5 shadow-md border border-rose-500/40 cursor-pointer whitespace-nowrap" title="X射线透视颗粒骨架并高亮未被填充的剩余孔隙">
+            <span class="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0"></span>
+            <span>未填孔隙高亮</span>
+            <span id="badge-void-pct" class="px-1.5 py-0.2 rounded bg-rose-950/60 text-rose-300 font-mono text-[11px] border border-rose-500/40">--%</span>
+          </button>
+        </div>
+
+        <!-- 未填充孔隙高亮模式悬浮图例 HUD -->
+        <div id="void-hud-legend" class="hidden void-hud-badge rounded-xl px-3 py-2 text-xs space-y-1 pointer-events-none">
+          <div class="flex items-center gap-2 font-bold text-rose-300">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+            <span>紧密堆积未填孔隙透视图</span>
+          </div>
+          <div class="text-slate-300 font-mono text-[11px]">
+            剩余孔隙率: <strong id="hud-void-pct" class="text-rose-300">--%</strong> · 实测密实度 Φ: <strong id="hud-packing-phi" class="text-cyan-300">--</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 视口右侧滑出式可调尺寸悬浮抽屉窗口 (Resizable Floating Window) -->
+      <div id="viewport-toolbox" style="width: 340px; height: 480px; top: 12px; right: 12px;" class="drawer-panel drawer-closed toolbox-window absolute z-30 glass-panel rounded-2xl p-4 shadow-2xl flex flex-col space-y-4 border border-cyan-500/30 overflow-hidden">
+        <!-- 窗口边缘与左下角自由调整尺寸手柄 -->
+        <div id="toolbox-resize-left" class="toolbox-resize-left" title="向左/右拖动调整窗口宽度"></div>
+        <div id="toolbox-resize-bottom" class="toolbox-resize-bottom" title="向上/下拖动调整窗口高度"></div>
+        <div id="toolbox-resize-sw" class="toolbox-resize-sw" title="拖动左下角自由调整窗口大小">
+          <svg class="w-3 h-3 text-cyan-400" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M1 7L5 11M1 3L9 11" stroke-linecap="round" />
+          </svg>
+        </div>
+
+        <div id="viewport-toolbox-header" class="toolbox-drag-header flex items-center justify-between border-b border-slate-750 pb-2.5 flex-shrink-0" title="按住标题栏可拖动窗口位置">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+            <span class="text-sm font-bold text-slate-100">三维剖切与图层控制</span>
+          </div>
+          <button id="btn-close-toolbox" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-xs transition cursor-pointer" title="收起抽屉">
+            ✕
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto custom-scroll space-y-4 pr-1">
+
+        <!-- 剖切总控制 -->
+        <div class="space-y-2.5 bg-slate-900/60 p-3 rounded-xl border border-slate-800">
+          <label class="text-xs font-semibold text-slate-200 flex items-center justify-between cursor-pointer">
+            <span class="flex items-center gap-2">
+              <input type="checkbox" id="chk-clipping-enable" class="accent-cyan-500 cursor-pointer w-4 h-4" />
+              <span>内部截面剖切 (Clipping)</span>
+            </span>
+            <span class="text-xs font-mono text-cyan-400">实心封盖</span>
+          </label>
+
+          <div id="clipping-sliders" class="space-y-2.5 pt-1 opacity-40 pointer-events-none transition-opacity">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs text-slate-300">
+                <span>X 轴剖切深度</span>
+                <span id="val-clip-x" class="font-mono text-cyan-400">65%</span>
+              </div>
+              <input type="range" id="slider-clip-x" min="0" max="100" value="65" class="slider-accent w-full cursor-pointer" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs text-slate-300">
+                <span>Y 轴剖切深度</span>
+                <span id="val-clip-y" class="font-mono text-cyan-400">100%</span>
+              </div>
+              <input type="range" id="slider-clip-y" min="0" max="100" value="100" class="slider-accent w-full cursor-pointer" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs text-slate-300">
+                <span>Z 轴剖切深度</span>
+                <span id="val-clip-z" class="font-mono text-cyan-400">100%</span>
+              </div>
+              <input type="range" id="slider-clip-z" min="0" max="100" value="100" class="slider-accent w-full cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 爆炸视图 -->
+        <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-200 font-semibold">分层爆炸视图 (Exploded View)</span>
+            <span id="val-exploded-view" class="font-mono text-cyan-400 font-bold">0%</span>
+          </div>
+          <input type="range" id="slider-exploded-view" min="0" max="1" step="0.02" value="0" class="slider-accent w-full cursor-pointer" />
+        </div>
+
+        <!-- 材料分层独立显隐控制 -->
+        <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800 space-y-2 flex-1">
+          <span class="text-xs font-semibold text-slate-200 block">材料类别独立过滤与隔离</span>
+          <div id="layer-toggles-container" class="flex flex-wrap gap-1.5 pt-1">
+            <!-- 动态渲染胶囊 -->
+          </div>
+        </div>
+
+        <!-- 孔隙透视高亮开关 -->
+        <div class="bg-slate-900/60 p-3 rounded-xl border border-rose-500/40">
+          <label class="text-xs font-semibold text-rose-300 flex items-center justify-between cursor-pointer">
+            <span class="flex items-center gap-2">
+              <input type="checkbox" id="chk-void-highlight" class="accent-cyan-500 cursor-pointer w-4 h-4" />
+              <span>高亮未被填充孔隙 (X射线模式)</span>
+            </span>
+            <span id="drawer-void-pct" class="font-mono text-rose-300">--%</span>
+          </label>
+        </div>
+        </div>
+      </div>
+
+      <!-- 底部悬浮紧密堆积振捣过程时间轴 (精简版) -->
+      <div class="absolute bottom-4 left-4 right-4 z-10 pointer-events-none">
+        <div class="max-w-2xl mx-auto glass-panel rounded-xl p-2.5 px-4 shadow-2xl border border-cyan-500/25 pointer-events-auto flex items-center gap-3.5">
+          <!-- 播放/暂停按钮 -->
+          <button id="btn-play-packing-anim" class="w-9 h-9 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center justify-center transition shadow-md flex-shrink-0 cursor-pointer" title="播放/暂停从松散到紧密堆积全过程">
+            <svg id="icon-anim-play" class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            <svg id="icon-anim-pause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+            </svg>
+          </button>
+
+          <!-- 进度滑块与状态 -->
+          <div class="flex-1 space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-200 font-medium">堆积状态：<strong id="label-anim-state" class="text-cyan-300 font-bold">最紧密致密骨架</strong></span>
+              <span class="text-xs text-slate-400 font-mono">100×100×100 mm</span>
+            </div>
+            <input type="range" id="slider-anim-scrub" min="0" max="1" step="0.005" value="1.0" class="slider-accent w-full cursor-pointer" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右栏宽度拖拽分隔条 -->
+    <div id="resizer-right" class="sidebar-resizer" title="左右拖动调节右侧看板宽度"></div>
+
+    <!-- 右栏：级配曲线与配合比理论看板 (M6，可拖动调节宽度) -->
+    <aside id="right-sidebar" style="width: 515px; min-width: 340px; max-width: 780px;" class="bg-slate-920 border-l border-slate-800 flex flex-col flex-shrink-0 z-20 overflow-y-auto p-3.5 custom-scroll">
+      <div id="charts-dashboard-container"></div>
+    </aside>
+  </main>
+
+  <!-- 协议检测提示（防止直接 file:// 双击导致 ES Module 被浏览器拦截） -->
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.addEventListener('DOMContentLoaded', function () {
+        var vp = document.getElementById('three-viewport');
+        if (vp) {
+          vp.innerHTML = '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;z-index:50;background:rgba(2,6,23,0.92);"><div style="max-width:500px;padding:24px;border-radius:12px;border:1px solid #06b6d4;background:#0f172a;color:#f1f5f9;font-size:13px;line-height:1.6;"><h3 style="color:#22d3ee;font-size:15px;margin-bottom:8px;">⚠️ 请不要直接双击 index.html，请使用一键启动脚本</h3><p style="color:#cbd5e1;margin-bottom:12px;">浏览器安全策略禁止在 <code>file://</code> 协议下加载 ES Module 与 Three.js 本地模块。本项目已内置全部离线依赖，无需安装 Node.js 或联网。</p><div style="background:#020617;padding:10px 12px;border-radius:6px;font-family:monospace;color:#34d399;margin-bottom:12px;">Windows 零依赖启动：双击项目根目录「一键启动.bat」<br/>Mac / Linux 启动：运行 ./一键启动_Mac_Linux.sh<br/>开发者方式：npm start (访问 http://localhost:3000)</div></div></div>';
+        }
+      });
+    }
+  </script>
+  <!-- 引入主入口 ES 脚本 -->
+  <script type="module" src="./src/core/main.js"></script>
+</body>
+</html>

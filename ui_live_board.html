@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UHPC系统 · 实时 UI 协同看板与预览工作台</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 md:p-6 min-h-screen flex flex-col">
+  <div class="max-w-7xl w-full mx-auto flex-1 flex flex-col space-y-4">
+    <!-- 顶部状态栏与工作台标题 -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-gradient-to-tr from-cyan-600 to-blue-500 flex items-center justify-center text-white font-bold shadow-md">
+          UI
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base md:text-lg font-bold text-[var(--foreground)]">
+              UHPC 配合比设计系统 · 实时 UI 协同看板与预览台
+            </h1>
+            <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>服务在线 (localhost:3000)</span>
+            </span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            交互模式：您在对话中提出 UI 需求 ➔ 我即刻修改工程源码 ➔ 在此看板一键刷新查看实时渲染效果
+          </p>
+        </div>
+      </div>
+
+      <!-- 视图切换标签页与操作按钮 -->
+      <div class="flex items-center flex-wrap gap-2">
+        <div class="flex bg-[var(--secondary)] p-1 rounded-lg border border-[var(--border)] text-xs">
+          <button id="tab-btn-preview" onclick="switchTab('preview')" class="px-3 py-1.5 rounded-md font-medium transition bg-[var(--card)] text-[var(--foreground)] shadow-sm">
+            🖥️ 实时界面嵌入
+          </button>
+          <button id="tab-btn-kanban" onclick="switchTab('kanban')" class="px-3 py-1.5 rounded-md font-medium transition text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+            📋 需求追踪看板
+          </button>
+          <button id="tab-btn-design" onclick="switchTab('design')" class="px-3 py-1.5 rounded-md font-medium transition text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+            🎨 设计规范速查
+          </button>
+        </div>
+
+        <a href="http://localhost:3000" target="_blank" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-cyan-500 transition flex items-center gap-1.5">
+          <span>新窗口全屏预览 ↗</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- 视图 1：实时嵌入预览 (Live Iframe View) -->
+    <main id="view-preview" class="flex-1 flex flex-col space-y-3">
+      <!-- 预览控制条 -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 px-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-3">
+          <button onclick="reloadPreview()" class="px-3 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-medium flex items-center gap-1 transition shadow-sm cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>一键同步/刷新界面</span>
+          </button>
+          <span class="text-[var(--muted-foreground)]">上次更新: <strong id="val-last-refresh" class="text-[var(--foreground)] font-mono">刚刚</strong></span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)]">缩放比例:</span>
+            <select id="select-zoom" onchange="changeZoom(this.value)" class="bg-[var(--secondary)] border border-[var(--border)] rounded px-2 py-0.5 text-[var(--foreground)] outline-none">
+              <option value="100">100% 原始</option>
+              <option value="90">90%</option>
+              <option value="80" selected>80% (宽屏自适应)</option>
+              <option value="75">75%</option>
+              <option value="67">67% 紧凑</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-1.5 border-l border-[var(--border)] pl-3">
+            <span class="text-[var(--muted-foreground)]">目标端口:</span>
+            <span class="font-mono text-cyan-400">http://localhost:3000</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Iframe 承载容器 -->
+      <div class="flex-1 bg-slate-950 border border-[var(--border)] rounded-xl overflow-hidden shadow-inner flex flex-col relative min-h-[640px]">
+        <div id="iframe-loading-overlay" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-20 flex items-center justify-center transition-opacity duration-300 pointer-events-none opacity-0">
+          <div class="text-center space-y-2">
+            <div class="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p class="text-xs text-cyan-300 font-medium">正在重载最新 UI 代码...</p>
+          </div>
+        </div>
+
+        <div class="w-full flex-1 overflow-auto flex justify-center custom-scroll p-2">
+          <div id="iframe-wrapper" style="width: 100%; height: 800px; transform-origin: top center; transform: scale(0.8);" class="transition-transform duration-200">
+            <iframe id="live-iframe" src="http://localhost:3000" class="w-full h-full border-0 rounded-lg shadow-2xl bg-[#090d14]" allow="clipboard-read; clipboard-write"></iframe>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 视图 2：需求追踪与变更流水线 (Kanban View) -->
+    <main id="view-kanban" class="hidden flex-1 flex flex-col space-y-4">
+      <!-- 需求提议器与发起指引 -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-[var(--foreground)] flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+            <span>如何在此工作流中快速提出 UI 需求？</span>
+          </h2>
+          <span class="text-xs text-cyan-400 font-mono">随时在对话框输入</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+          您可以直接在聊天框发送任何修改指令，例如：<br />
+          • <code class="text-cyan-300 bg-[var(--secondary)] px-1.5 py-0.5 rounded">“将右侧看板中的 28d 抗压强度卡片改用环形仪表盘视觉展示”</code><br />
+          • <code class="text-cyan-300 bg-[var(--secondary)] px-1.5 py-0.5 rounded">“把左栏的原材料卡片改成双列紧凑排布，并把滑块加粗”</code><br />
+          • <code class="text-cyan-300 bg-[var(--secondary)] px-1.5 py-0.5 rounded">“将顶部系统导航栏的高度缩小，并在右侧加入配比方案保存按钮”</code>
+        </p>
+
+        <!-- 常用需求快捷模板 -->
+        <div class="pt-2 border-t border-[var(--border)]">
+          <span class="text-xs font-semibold text-[var(--foreground)] block mb-2">可尝试的快捷 UI 需求示例 (点击复制并在对话框发送)：</span>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="copyPrompt('优化左侧原材料卡片排版，增加每种材料在总固相中的体积分数占比条')" class="px-2.5 py-1 text-xs rounded border border-[var(--border)] bg-[var(--secondary)] hover:border-cyan-500 text-[var(--foreground)] transition cursor-pointer">
+              📋 增加材料体积分数占比条
+            </button>
+            <button onclick="copyPrompt('在右侧看板力学面板中，为 28d 抗压强度增加环形仪表盘进度显示')" class="px-2.5 py-1 text-xs rounded border border-[var(--border)] bg-[var(--secondary)] hover:border-cyan-500 text-[var(--foreground)] transition cursor-pointer">
+              📊 抗压强度环形仪表盘
+            </button>
+            <button onclick="copyPrompt('在 3D 视口右上角悬浮工具箱中增加一键截屏导出高清渲染图按钮')" class="px-2.5 py-1 text-xs rounded border border-[var(--border)] bg-[var(--secondary)] hover:border-cyan-500 text-[var(--foreground)] transition cursor-pointer">
+              📸 3D 视口一键高清截屏
+            </button>
+            <button onclick="copyPrompt('调整全站配色方案，将强调色改为深邃科技紫，并增强卡片玻璃拟态毛玻璃光晕')" class="px-2.5 py-1 text-xs rounded border border-[var(--border)] bg-[var(--secondary)] hover:border-cyan-500 text-[var(--foreground)] transition cursor-pointer">
+              ✨ 切换深邃科技紫主题
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 三栏敏捷需求看板 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 flex-1">
+        <!-- 待处理需求 -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-col space-y-3">
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <span class="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+              <span>待处理需求 (Pending)</span>
+            </span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] font-mono">0</span>
+          </div>
+          <div class="flex-1 flex items-center justify-center border border-dashed border-[var(--border)] rounded-lg p-6 text-center text-xs text-[var(--muted-foreground)]">
+            请在聊天对话框随时提出新需求<br />提出后我将立即在此建单并修改代码
+          </div>
+        </div>
+
+        <!-- 正在修改中 -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-col space-y-3">
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <span class="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+              <span>正在编码 (Coding)</span>
+            </span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono">0</span>
+          </div>
+          <div class="flex-1 flex items-center justify-center border border-dashed border-[var(--border)] rounded-lg p-6 text-center text-xs text-[var(--muted-foreground)]">
+            当前无正在执行的写入任务
+          </div>
+        </div>
+
+        <!-- 已生效/已上线 -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-col space-y-3">
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span>已生效渲染 (Live in v3.0)</span>
+            </span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">5</span>
+          </div>
+          <div class="space-y-2.5 custom-scroll overflow-y-auto max-h-[420px] pr-1">
+            <div class="p-2.5 rounded-lg bg-[var(--secondary)] border border-cyan-500/40 space-y-1">
+              <div class="flex items-center justify-between text-xs font-semibold text-[var(--foreground)]">
+                <span class="text-cyan-300">界面极简抽屉化与字体层级放大</span>
+                <span class="text-[11px] text-emerald-400 font-mono">Done</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">
+                将材料面板与图表看板重构为 3 分段胶囊抽屉，右侧 3D 工具栏改为滑出式 Slide-Over Drawer，基础字号由 9~10px 提升至 12~14px，消灭密集拥挤，排版大幅规整。
+              </p>
+              <div class="text-[11px] text-cyan-400 font-mono">修改文件: index.html, materialPanel.js, chartsDashboard.js, main.css</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] space-y-1">
+              <div class="flex items-center justify-between text-xs font-semibold text-[var(--foreground)]">
+                <span>三维截面剖切实心着色器</span>
+                <span class="text-[11px] text-emerald-400 font-mono">Done</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">
+                解决任意 X/Y/Z 轴剖切时颗粒内部空心球壳感，实现带材料特征色的实心平截面。
+              </p>
+              <div class="text-[11px] text-cyan-400 font-mono">修改文件: src/render/threeScene.js</div>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] space-y-1">
+              <div class="flex items-center justify-between text-xs font-semibold text-[var(--foreground)]">
+                <span>自定义多粒径颗粒管理工厂</span>
+                <span class="text-[11px] text-emerald-400 font-mono">Done</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">
+                支持手动新增 6 种特种颗粒模板，动态编辑 D10/D50/D90、母岩强度、密度与颜色。
+              </p>
+              <div class="text-[11px] text-cyan-400 font-mono">修改文件: src/ui/materialPanel.js, store.js</div>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] space-y-1">
+              <div class="flex items-center justify-between text-xs font-semibold text-[var(--foreground)]">
+                <span>多尺度力学与五维贡献拆解看板</span>
+                <span class="text-[11px] text-emerald-400 font-mono">Done</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">
+                增加 28d 抗压/抗折/拉伸预测看板、养护制度切换与强度形成机理五段堆叠条。
+              </p>
+              <div class="text-[11px] text-cyan-400 font-mono">修改文件: src/ui/chartsDashboard.js</div>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] space-y-1">
+              <div class="flex items-center justify-between text-xs font-semibold text-[var(--foreground)]">
+                <span>四大非线性陷阱与工程边界预警</span>
+                <span class="text-[11px] text-emerald-400 font-mono">Done</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">
+                实时诊断高粘引气、欠填充、纤维结团与早期剧烈收缩，动态插入警报胶囊。
+              </p>
+              <div class="text-[11px] text-cyan-400 font-mono">修改文件: src/ui/chartsDashboard.js</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 视图 3：设计规范与视觉 Token (Design Tokens) -->
+    <main id="view-design" class="hidden flex-1 flex flex-col space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div>
+          <h2 class="text-sm font-bold text-[var(--foreground)]">界面设计系统规范 (Design Tokens)</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            用于在提需求时精准指定颜色、尺寸、字阶或组件类名
+          </p>
+        </div>
+
+        <!-- 调色板 -->
+        <div class="space-y-2">
+          <span class="text-xs font-semibold text-[var(--foreground)]">核心功能色阶：</span>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <div class="p-2.5 rounded-lg bg-[#06b6d4]/15 border border-[#06b6d4]/40 flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-[#06b6d4]"></span>
+              <div>
+                <div class="font-bold text-[#22d3ee]">电光青 #06b6d4</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">MAA理论/主操作</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[#10b981]/15 border border-[#10b981]/40 flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-[#10b981]"></span>
+              <div>
+                <div class="font-bold text-[#34d399]">翡翠绿 #10b981</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">合成级配/低碳CI</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[#f59e0b]/15 border border-[#f59e0b]/40 flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-[#f59e0b]"></span>
+              <div>
+                <div class="font-bold text-[#fbbf24]">工程琥珀 #f59e0b</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">抗压强度/骨料</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[#3b82f6]/15 border border-[#3b82f6]/40 flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-[#3b82f6]"></span>
+              <div>
+                <div class="font-bold text-[#60a5fa]">流体天蓝 #3b82f6</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">水膜WFT/液相</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[#a855f7]/15 border border-[#a855f7]/40 flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-[#a855f7]"></span>
+              <div>
+                <div class="font-bold text-[#d8b4fe]">化学紫 #a855f7</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">PCE/热动力学</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 布局体系 -->
+        <div class="pt-2 border-t border-[var(--border)] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--secondary)] space-y-1">
+            <div class="font-bold text-[var(--foreground)]">左栏控制面板</div>
+            <div class="text-[var(--muted-foreground)]">宽度: 384px (w-96)</div>
+            <div class="text-[var(--muted-foreground)]">文件: src/ui/materialPanel.js</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--secondary)] space-y-1">
+            <div class="font-bold text-[var(--foreground)]">中栏 3D 视口与 HUD</div>
+            <div class="text-[var(--muted-foreground)]">宽度: 自适应 flex-1 min-w-0</div>
+            <div class="text-[var(--muted-foreground)]">文件: src/render/threeScene.js</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--secondary)] space-y-1">
+            <div class="font-bold text-[var(--foreground)]">右栏指标与图表看板</div>
+            <div class="text-[var(--muted-foreground)]">宽度: 416px (w-104)</div>
+            <div class="text-[var(--muted-foreground)]">文件: src/ui/chartsDashboard.js</div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function switchTab(tab) {
+      const views = ['preview', 'kanban', 'design'];
+      views.forEach(v => {
+        const viewEl = document.getElementById('view-' + v);
+        const btnEl = document.getElementById('tab-btn-' + v);
+        if (v === tab) {
+          viewEl.classList.remove('hidden');
+          btnEl.className = 'px-3 py-1.5 rounded-md font-medium transition bg-[var(--card)] text-[var(--foreground)] shadow-sm';
+        } else {
+          viewEl.classList.add('hidden');
+          btnEl.className = 'px-3 py-1.5 rounded-md font-medium transition text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+        }
+      });
+    }
+
+    function reloadPreview() {
+      const overlay = document.getElementById('iframe-loading-overlay');
+      const iframe = document.getElementById('live-iframe');
+      overlay.style.opacity = '1';
+      iframe.src = iframe.src;
+      setTimeout(() => {
+        overlay.style.opacity = '0';
+        const now = new Date();
+        document.getElementById('val-last-refresh').textContent = 
+          now.getHours().toString().padStart(2, '0') + ':' + 
+          now.getMinutes().toString().padStart(2, '0') + ':' + 
+          now.getSeconds().toString().padStart(2, '0');
+      }, 500);
+    }
+
+    function changeZoom(val) {
+      const wrapper = document.getElementById('iframe-wrapper');
+      const scale = Number(val) / 100;
+      wrapper.style.transform = `scale(${scale})`;
+      // 动态反比例调整容器尺寸以填满
+      wrapper.style.width = `${(100 / scale)}%`;
+      wrapper.style.height = `${(800 / scale)}px`;
+    }
+
+    function copyPrompt(text) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text);
+        alert('已复制需求提示词到剪贴板，直接粘贴发给我即可：\n\n' + text);
+      } else {
+        prompt('请手动复制需求提示词：', text);
+      }
+    }
+  </script>
+</body>
+</html>

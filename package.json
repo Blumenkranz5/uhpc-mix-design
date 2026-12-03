@@ -1,0 +1,13 @@
+{
+  "name": "uhpc-mix-design",
+  "version": "1.0.0",
+  "description": "UHPC最紧密堆积三维可视化与配合比设计系统",
+  "type": "module",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node test/test_math.js && node test/test_packer.js"
+  },
+  "dependencies": {
+    "three": "^0.160.0"
+  }
+}
