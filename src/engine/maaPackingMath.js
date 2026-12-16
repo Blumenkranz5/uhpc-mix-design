@@ -229,6 +229,147 @@ export function projectOntoBoxSimplex(v, lowerBounds, upperBounds) {
 }
 
 /**
+ * 清洗并规范化实测累计粒度分布曲线 [{ d, pct }, ...]
+ * 确保粒径严格正值升序、累计通过率 ∈ [0, 100] 且单调非减
+ */
+export function normalizeMeasuredCurve(rawCurve) {
+  if (!Array.isArray(rawCurve) || rawCurve.length < 4) return null;
+
+  const valid = [];
+  for (const item of rawCurve) {
+    const d = Array.isArray(item) ? Number(item[0]) : Number(item?.d);
+    const pct = Array.isArray(item) ? Number(item[1]) : Number(item?.pct);
+    if (!Number.isFinite(d) || d <= 0 || !Number.isFinite(pct)) continue;
+    valid.push({
+      d: Number(d.toFixed(4)),
+      pct: Math.min(100, Math.max(0, Number(pct.toFixed(2))))
+    });
+  }
+  if (valid.length < 4) return null;
+
+  valid.sort((a, b) => a.d - b.d);
+
+  // 合并重复或几乎相等粒径点，强制累计通过率单调非减
+  const merged = [];
+  let maxPct = 0;
+  for (const pt of valid) {
+    maxPct = Math.max(maxPct, pt.pct);
+    if (merged.length > 0 && Math.abs(pt.d - merged[merged.length - 1].d) <= merged[merged.length - 1].d * 1e-6) {
+      merged[merged.length - 1].pct = maxPct;
+    } else {
+      merged.push({ d: pt.d, pct: maxPct });
+    }
+  }
+
+  if (merged.length < 4) return null;
+  const first = merged[0];
+  const last = merged[merged.length - 1];
+  if (last.d <= first.d * 1.02 || last.pct - first.pct < 5) return null;
+
+  return merged;
+}
+
+/**
+ * 从实测累计分布曲线在 log10(d) 空间反插值求解任意分位粒径 D_p (如 D10, D50, D90)
+ */
+export function calcQuantileFromCurve(measuredCurve, targetPct = 50) {
+  const curve = normalizeMeasuredCurve(measuredCurve) || measuredCurve;
+  if (!Array.isArray(curve) || curve.length === 0) return null;
+  const p = Math.min(100, Math.max(0, Number(targetPct) || 0));
+
+  if (p <= curve[0].pct) return curve[0].d;
+  const last = curve[curve.length - 1];
+  if (p >= last.pct) return last.d;
+
+  for (let i = 0; i < curve.length - 1; i++) {
+    const a = curve[i];
+    const b = curve[i + 1];
+    if (p >= a.pct && p <= b.pct) {
+      if (b.pct <= a.pct) {
+        if (i + 1 === curve.length - 1) return b.d;
+        continue;
+      }
+      const t = (p - a.pct) / (b.pct - a.pct);
+      const logD = Math.log10(a.d) + t * (Math.log10(b.d) - Math.log10(a.d));
+      return Number(Math.pow(10, logD).toFixed(4));
+    }
+  }
+  return last.d;
+}
+
+/**
+ * 将实测累计粒度曲线按 log10(d) 线性插值到目标筛孔轴 (支持 DSP 水膜表观粒径偏移 dShift)
+ */
+export function interpolateMeasuredCurve(measuredCurve, sieveAxis = DEFAULT_SIEVE_AXIS, dShift = 0) {
+  const curve = Array.isArray(measuredCurve) && measuredCurve.length >= 4
+    ? measuredCurve
+    : null;
+  if (!curve) return sieveAxis.map(() => 0);
+
+  const shift = Math.max(0, Number(dShift) || 0);
+  const shifted = curve.map(pt => ({
+    d: Math.max(0.001, pt.d + shift),
+    pct: pt.pct
+  }));
+  const first = shifted[0];
+  const last = shifted[shifted.length - 1];
+
+  return sieveAxis.map(s => {
+    if (s <= 0) return 0;
+    if (s <= first.d) {
+      if (first.pct <= 0.05) return first.pct;
+      const tailStart = first.d * 0.2;
+      if (s <= tailStart) return 0;
+      const t = (Math.log10(s) - Math.log10(tailStart)) / (Math.log10(first.d) - Math.log10(tailStart));
+      return Number((t * first.pct).toFixed(2));
+    }
+    if (s >= last.d) {
+      if (last.pct >= 99.8) return 100;
+      const tailEnd = last.d * 3.0;
+      if (s >= tailEnd) return 100;
+      const t = (Math.log10(s) - Math.log10(last.d)) / (Math.log10(tailEnd) - Math.log10(last.d));
+      return Number((last.pct + t * (100 - last.pct)).toFixed(2));
+    }
+
+    // 二分查找区间
+    let lo = 0;
+    let hi = shifted.length - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (shifted[mid].d <= s) lo = mid;
+      else hi = mid;
+    }
+    const a = shifted[lo];
+    const b = shifted[hi];
+    if (b.d <= a.d) return b.pct;
+    const t = (Math.log10(s) - Math.log10(a.d)) / (Math.log10(b.d) - Math.log10(a.d));
+    const val = a.pct + t * (b.pct - a.pct);
+    return Math.min(100, Math.max(0, Number(val.toFixed(2))));
+  });
+}
+
+/**
+ * 由实测累计分布曲线计算真实索特平均粒径 D[3,2] (μm)
+ */
+export function calcSauterD32FromCurve(measuredCurve) {
+  if (!Array.isArray(measuredCurve) || measuredCurve.length < 4) return null;
+  let sumDv = 0;
+  let sumInvD = 0;
+  for (let i = 1; i < measuredCurve.length; i++) {
+    const a = measuredCurve[i - 1];
+    const b = measuredCurve[i];
+    const dv = Math.max(0, (b.pct - a.pct) / 100);
+    if (dv > 0 && a.d > 0 && b.d > 0) {
+      const dMid = Math.sqrt(a.d * b.d);
+      sumDv += dv;
+      sumInvD += dv / dMid;
+    }
+  }
+  if (sumDv < 0.05 || sumInvD <= 0) return null;
+  return Number((sumDv / sumInvD).toFixed(4));
+}
+
+/**
  * 根据 D10, D50, D90 生成 Rosin-Rammler 累计通过率 (%)
  * P(D) = 100 * [1 - exp(-(D / D')^n)]
  */
@@ -246,6 +387,25 @@ export function calcRosinRammlerCurve(psd, sieveAxis = DEFAULT_SIEVE_AXIS) {
     const val = 100 * (1 - Math.exp(-Math.pow(d / dPrime, n)));
     return Math.min(100, Math.max(0, Number(val.toFixed(2))));
   });
+}
+
+/**
+ * 统一计算单材料在筛孔轴上的累计通过率曲线：
+ * 若启用完整实测级配曲线 (measuredCurve) 则优先按对数插值保留真实多峰/粗尾特征，否则回退 Rosin-Rammler
+ */
+export function calcMaterialPassingCurve(psd, sieveAxis = DEFAULT_SIEVE_AXIS, dspShift = 0) {
+  if (!psd) return sieveAxis.map(() => 0);
+  if (psd.useMeasuredCurve !== false && Array.isArray(psd.measuredCurve) && psd.measuredCurve.length >= 4) {
+    return interpolateMeasuredCurve(psd.measuredCurve, sieveAxis, dspShift);
+  }
+  if (dspShift > 0) {
+    return calcRosinRammlerCurve({
+      d10: (psd.d10 || 1) + dspShift * 0.6,
+      d50: (psd.d50 || 10) + dspShift,
+      d90: (psd.d90 || 30) + dspShift * 1.2
+    }, sieveAxis);
+  }
+  return calcRosinRammlerCurve(psd, sieveAxis);
 }
 
 /**
@@ -316,10 +476,10 @@ export function calcSyntheticGradation(
   const effectiveDMin = Math.max(0.01, Math.min(dMin, minObservedD10 * 0.75));
   const effectiveDMax = Math.max(800, maxObservedD90 * 1.08);
 
-  // 2. 计算各单材料单项 Rosin-Rammler 曲线
+  // 2. 计算各单材料单项级配曲线（优先实测级配表，无实测表时回退 Rosin-Rammler）
   const componentCurves = {};
   for (const k of solidKeys) {
-    componentCurves[k] = calcRosinRammlerCurve(materials[k].psd, sieveAxis);
+    componentCurves[k] = calcMaterialPassingCurve(materials[k].psd, sieveAxis);
   }
 
   // 3. 按体积分数加权合成级配曲线
@@ -407,16 +567,32 @@ export function calcCPMPackingDensity(materials, compactionRegimeOrK = 6.55) {
     if (vol <= 0) continue;
     totalSolidVol += vol;
 
-    const { d10, d50, d90 } = mat.psd;
+    const { d10, d50, d90, measuredCurve, useMeasuredCurve } = mat.psd;
     const shape = getDefaultParticleShape(mat);
     const shapeEff = shape.sphericity - 0.06 * (shape.aspectRatio - 1) - 0.05 * shape.angularity;
     const shapeBetaAdj = Math.max(-0.07, Math.min(0.05, (shapeEff - 0.72) * 0.12));
     const baseBeta = ((mat.intrinsicPackingBeta || (mat.category === 'aggregate' ? 0.68 : 0.63)) + shapeBetaAdj) * 0.90;
-    const subDiams = [
-      { d: Math.max(0.01, d10 * 1.15), w: 0.25, beta: baseBeta * 0.98 },
-      { d: Math.max(0.02, d50), w: 0.50, beta: baseBeta },
-      { d: Math.max(0.03, d90 * 0.88), w: 0.25, beta: baseBeta * 1.01 }
-    ];
+
+    let subDiams;
+    if (useMeasuredCurve !== false && Array.isArray(measuredCurve) && measuredCurve.length >= 5) {
+      // 完整实测曲线：按 8 个等体积分位区间离散，精准反映真实双峰或宽尾特征对壁效应/松动效应的影响
+      subDiams = [];
+      const quantiles = [6.25, 18.75, 31.25, 43.75, 56.25, 68.75, 81.25, 93.75];
+      for (let qIdx = 0; qIdx < quantiles.length; qIdx++) {
+        const qd = calcQuantileFromCurve(measuredCurve, quantiles[qIdx]) || d50;
+        subDiams.push({
+          d: Math.max(0.01, qd),
+          w: 0.125,
+          beta: baseBeta * (0.97 + 0.04 * (qIdx / (quantiles.length - 1)))
+        });
+      }
+    } else {
+      subDiams = [
+        { d: Math.max(0.01, d10 * 1.15), w: 0.25, beta: baseBeta * 0.98 },
+        { d: Math.max(0.02, d50), w: 0.50, beta: baseBeta },
+        { d: Math.max(0.03, d90 * 0.88), w: 0.25, beta: baseBeta * 1.01 }
+      ];
+    }
 
     for (const sub of subDiams) {
       classes.push({
@@ -567,12 +743,7 @@ export function optimizeMixProportions(
     const mat = materials[key];
     // 耦合颗粒间距 DSP 修正：微细胶凝颗粒在液相中被吸附水膜包裹，等效粒径增加 2*WFT ≈ 0.12 μm
     const dspShift = mat.category === 'powder' ? 0.10 : 0.0;
-    const dspPsd = {
-      d10: mat.psd.d10 + dspShift * 0.6,
-      d50: mat.psd.d50 + dspShift,
-      d90: mat.psd.d90 + dspShift * 1.2
-    };
-    const curve = calcRosinRammlerCurve(dspPsd, sieveAxis);
+    const curve = calcMaterialPassingCurve(mat.psd, sieveAxis, dspShift);
     for (let j = 0; j < mPoints; j++) {
       A[j][col] = curve[j];
     }
@@ -767,8 +938,10 @@ export function calcPackingMetrics(
       weightedAngularity += volL * shape.angularity;
 
       // 调和平均粒径 (μm) 与几何外表面积 (m²/kg)，耦合 Wadell 球形度比表面积修正 (非球形颗粒外表面积更大)
-      // 对亚微米硅灰/纳米颗粒，计入 PCE 分散后的有效团聚水力直径修正以匹配 Kwan & Li WFT 标尺 (0.058~0.070μm)
-      const dHarm = Math.max(0.45, Math.pow(d10 * d50 * d90, 1 / 3));
+      // 若启用实测完整级配曲线，优先采用由实测微分分布积分所得的索特平均粒径 D[3,2]
+      const useMeasured = mat.psd.useMeasuredCurve !== false && Array.isArray(mat.psd.measuredCurve) && mat.psd.measuredCurve.length >= 4;
+      const measuredD32 = useMeasured ? (calcSauterD32FromCurve(mat.psd.measuredCurve) || mat.psd.d32) : null;
+      const dHarm = Math.max(0.45, measuredD32 || Math.pow(d10 * d50 * d90, 1 / 3));
       const shapeSsaFactor = Math.max(0.92, Math.min(1.45, 0.88 / Math.max(0.45, shape.sphericity)));
       const geoSsaPerKg = (6000 / (density * dHarm)) * shapeSsaFactor;
       totalGeoAreaM2 += mat.massKg * geoSsaPerKg;

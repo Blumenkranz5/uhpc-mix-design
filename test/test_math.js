@@ -6,6 +6,9 @@ import { DEFAULT_SIEVE_AXIS, PRESET_MATERIALS, BENCHMARK_PRESETS, PARTICLE_MORPH
 import { store } from '../src/core/store.js';
 import {
   calcRosinRammlerCurve,
+  calcMaterialPassingCurve,
+  calcQuantileFromCurve,
+  calcSauterD32FromCurve,
   calcMAATargetCurve,
   calcSyntheticGradation,
   calcCPMPackingDensity,
@@ -392,5 +395,70 @@ const normRes = runFullPackingAnalysis(
 if (normRes.volumeBalance.status !== 'balanced') {
   throw new Error(`超方归一至 1 m³ 失败: ${normRes.volumeBalance.totalVolumeL} L`);
 }
+
+// 15. 测试升级后的数学引擎：完整实测激光粒度曲线 (measuredCurve) 参与 MAA、CPM 多粒级离散与 Sauter D[3,2] 计算
+console.log('15. 测试完整实测级配曲线 (双峰/粗尾 525水泥报告) 参与 MAA + CPM + 寻优计算:');
+const measuredCementCurve = [
+  { d: 0.100, pct: 0.00 }, { d: 0.523, pct: 0.00 }, { d: 0.594, pct: 0.13 },
+  { d: 0.872, pct: 1.65 }, { d: 1.279, pct: 4.06 }, { d: 1.875, pct: 6.56 },
+  { d: 2.750, pct: 10.27 }, { d: 4.034, pct: 15.98 }, { d: 5.916, pct: 23.52 },
+  { d: 8.677, pct: 32.47 }, { d: 12.726, pct: 42.67 }, { d: 16.427, pct: 50.17 },
+  { d: 24.093, pct: 62.49 }, { d: 35.335, pct: 75.61 }, { d: 51.824, pct: 87.67 },
+  { d: 58.881, pct: 90.95 }, { d: 86.356, pct: 97.34 }, { d: 126.653, pct: 98.97 },
+  { d: 351.671, pct: 98.97 }, { d: 453.960, pct: 99.12 }, { d: 665.792, pct: 99.71 },
+  { d: 976.471, pct: 100.00 }, { d: 1109.430, pct: 100.00 }
+];
+const q50Measured = calcQuantileFromCurve(measuredCementCurve, 50);
+const d32Measured = calcSauterD32FromCurve(measuredCementCurve);
+const rrSample = calcRosinRammlerCurve({ d10: 2.685, d50: 16.334, d90: 56.743 });
+const measSample = calcMaterialPassingCurve({
+  d10: 2.685,
+  d50: 16.334,
+  d90: 56.743,
+  measuredCurve: measuredCementCurve,
+  useMeasuredCurve: true
+});
+// 在 300~500 μm 粗尾段实测曲线应保留 ~99% 平台（与单峰 Rosin-Rammler 100% 体现真实差异）
+const coarseIdx = DEFAULT_SIEVE_AXIS.findIndex(d => d >= 300);
+console.log(`   - 实测反算 D50=${q50Measured} μm, Sauter D[3,2]=${d32Measured} μm, 粗尾(${DEFAULT_SIEVE_AXIS[coarseIdx]}μm)通过率: 实测=${measSample[coarseIdx]}% vs RR=${rrSample[coarseIdx]}%`);
+if (Math.abs(q50Measured - 16.33) > 0.3 || d32Measured < 5.0 || d32Measured > 8.5) {
+  throw new Error(`实测曲线分位或 Sauter D[3,2] 计算异常: D50=${q50Measured}, D32=${d32Measured}`);
+}
+if (measSample[coarseIdx] >= rrSample[coarseIdx]) {
+  throw new Error(`实测曲线未能保留粗尾未到100%特征: 实测=${measSample[coarseIdx]}% vs RR=${rrSample[coarseIdx]}%`);
+}
+
+store.applyPreset(BENCHMARK_PRESETS[0]);
+const importedMat = store.addCustomMaterial({
+  name: '实测525水泥(导入)',
+  category: 'powder',
+  subType: 'cement',
+  isBinder: true,
+  density: 3.15,
+  massKg: 300,
+  d10: 2.685,
+  d50: 16.334,
+  d90: 56.743,
+  d32: 6.52,
+  measuredCurve: measuredCementCurve,
+  useMeasuredCurve: true,
+  psdSource: 'vector_pdf'
+});
+const stMeas = store.getState();
+const resMeasOn = runFullPackingAnalysis(stMeas.materials, stMeas.qModulus, stMeas.waterBinderRatio, stMeas.dMin, stMeas.dMax, stMeas.curingRegime, stMeas.compactionRegime, stMeas.specimenSize);
+const optMeas = optimizeMixProportions(stMeas.materials, stMeas.qModulus);
+if (!Number.isFinite(resMeasOn.packingDensity) || !Number.isFinite(resMeasOn.predictedStrengthMPa) || !optMeas?.optimizedMasses) {
+  throw new Error('含实测级配曲线材料的 MAA+CPM 分析或优化失败');
+}
+// 手动修改 D50 时应自动切回三点 Rosin-Rammler 模式
+store.updateMaterialPsd(importedMat.id, 'd50', 20.0);
+if (store.getState().materials[importedMat.id].psd.useMeasuredCurve !== false) {
+  throw new Error('手动修改 D50 后未自动关闭 useMeasuredCurve');
+}
+store.toggleMaterialMeasuredCurve(importedMat.id, true);
+if (store.getState().materials[importedMat.id].psd.useMeasuredCurve !== true) {
+  throw new Error('toggleMaterialMeasuredCurve 重新启用实测曲线失败');
+}
+store.removeMaterial(importedMat.id);
 
 console.log('=== M3 v3.0 数学、物理化学与多目标优化引擎所有单元测试全部通过! ===\n');

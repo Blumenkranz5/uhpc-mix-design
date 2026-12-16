@@ -15,7 +15,11 @@ import {
   PARTICLE_MORPHOLOGIES,
   getDefaultParticleShape
 } from './constants.js';
-import { calcAbsoluteVolumeCorrection } from '../engine/maaPackingMath.js';
+import {
+  calcAbsoluteVolumeCorrection,
+  normalizeMeasuredCurve,
+  calcQuantileFromCurve
+} from '../engine/maaPackingMath.js';
 
 class EventBus {
   constructor() {
@@ -354,14 +358,42 @@ export class AppStore {
     }
   }
 
-  // 添加用户自定义颗粒材料 (支持粉体或集料骨料)
+  // 添加用户自定义颗粒材料 (支持粉体或集料骨料，支持完整实测级配曲线)
   addCustomMaterial(customSpec) {
     const id = customSpec.id || `custom_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
     const category = customSpec.category === 'aggregate' ? 'aggregate' : 'powder';
-    const d10 = Math.max(0.01, Number(customSpec.d10) || 1.0);
-    const d50 = Math.max(d10 + 0.02, Number(customSpec.d50) || d10 * 4);
-    const d90 = Math.max(d50 + 0.05, Number(customSpec.d90) || d50 * 3);
+    const rawCurve = customSpec.measuredCurve || customSpec.psd?.measuredCurve;
+    const measuredCurve = normalizeMeasuredCurve(rawCurve);
+    const useMeasuredCurve = Boolean(measuredCurve && customSpec.useMeasuredCurve !== false);
 
+    const inferredD10 = measuredCurve ? calcQuantileFromCurve(measuredCurve, 10) : null;
+    const inferredD50 = measuredCurve ? calcQuantileFromCurve(measuredCurve, 50) : null;
+    const inferredD90 = measuredCurve ? calcQuantileFromCurve(measuredCurve, 90) : null;
+
+    const d10 = Math.max(0.01, Number(customSpec.d10 ?? customSpec.psd?.d10 ?? inferredD10) || 1.0);
+    const d50 = Math.max(d10 + 0.02, Number(customSpec.d50 ?? customSpec.psd?.d50 ?? inferredD50) || d10 * 4);
+    const d90 = Math.max(d50 + 0.05, Number(customSpec.d90 ?? customSpec.psd?.d90 ?? inferredD90) || d50 * 3);
+
+    const psd = {
+      d10: Number(d10.toFixed(3)),
+      d50: Number(d50.toFixed(3)),
+      d90: Number(d90.toFixed(3))
+    };
+    if (measuredCurve) {
+      psd.measuredCurve = measuredCurve;
+      psd.useMeasuredCurve = useMeasuredCurve;
+      psd.source = customSpec.psdSource || customSpec.psd?.source || 'report_import';
+    }
+    const d32Val = Number(customSpec.d32 ?? customSpec.psd?.d32);
+    if (Number.isFinite(d32Val) && d32Val > 0) {
+      psd.d32 = Number(d32Val.toFixed(4));
+    }
+    const d43Val = Number(customSpec.d43 ?? customSpec.psd?.d43);
+    if (Number.isFinite(d43Val) && d43Val > 0) {
+      psd.d43 = Number(d43Val.toFixed(4));
+    }
+
+    const betSSAVal = Number(customSpec.betSSA);
     const newMaterial = {
       id,
       name: (customSpec.name || '自定义颗粒').trim(),
@@ -373,7 +405,7 @@ export class AppStore {
         ? Math.max(0, Number(customSpec.activityIndex))
         : (category === 'powder' ? 1.0 : 0.0),
       density: Math.max(0.5, Number(customSpec.density) || 2.65),
-      betSSA: customSpec.betSSA !== undefined ? Number(customSpec.betSSA) : undefined,
+      betSSA: Number.isFinite(betSSAVal) && betSSAVal > 0 ? betSSAVal : undefined,
       rockStrengthMPa: customSpec.rockStrengthMPa !== undefined ? Number(customSpec.rockStrengthMPa) : 175,
       porosityAbsorption: customSpec.porosityAbsorption !== undefined ? Number(customSpec.porosityAbsorption) : 0,
       shrinkageReductionFactor: customSpec.shrinkageReductionFactor !== undefined ? Number(customSpec.shrinkageReductionFactor) : 0,
@@ -385,15 +417,11 @@ export class AppStore {
       color: customSpec.color || '#10b981',
       massKg: Math.max(0, Number(customSpec.massKg) || 100),
       visualRadiusScale: Math.max(0.4, Math.min(2.5, Number(customSpec.visualRadiusScale) || 1.0)),
-      psd: {
-        d10: Number(d10.toFixed(3)),
-        d50: Number(d50.toFixed(3)),
-        d90: Number(d90.toFixed(3))
-      },
+      psd,
       particleShape: getDefaultParticleShape({
         ...customSpec,
         category,
-        psd: { d10, d50, d90 }
+        psd
       })
     };
 
@@ -738,8 +766,23 @@ export class AppStore {
       if (mat.psd.d50 >= mat.psd.d90) {
         mat.psd.d90 = Number((mat.psd.d50 * 1.3).toFixed(2));
       }
+      // 手动修改特征粒径时自动切回 Rosin-Rammler 三点模式，确保滑块/输入框实时反映曲线变化
+      if (mat.psd.useMeasuredCurve) {
+        mat.psd.useMeasuredCurve = false;
+      }
       this.bus.emit('materials:updated', this.state.materials);
     }
+  }
+
+  // 切换材料是否使用导入的完整实测级配曲线
+  toggleMaterialMeasuredCurve(materialId, enabled) {
+    const mat = this.state.materials[materialId];
+    if (!mat || !mat.psd || !Array.isArray(mat.psd.measuredCurve) || mat.psd.measuredCurve.length < 4) {
+      return false;
+    }
+    mat.psd.useMeasuredCurve = Boolean(enabled);
+    this.bus.emit('materials:updated', this.state.materials);
+    return true;
   }
 
   // 更新颗粒物理与外观属性 (名称、表观密度、颜色、活性指数、母岩强度、是否胶凝、3D视觉粒径倍率)

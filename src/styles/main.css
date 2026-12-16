@@ -876,3 +876,263 @@ svg {
   border: 1px solid rgba(245, 158, 11, 0.5);
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   PDF / 图片原材料一键导入弹窗与实测级配徽标样式
+   ========================================================================== */
+.measured-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  background-color: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  color: #67e8f9;
+  white-space: nowrap;
+}
+
+.import-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.import-modal-card {
+  width: 100%;
+  max-width: 920px;
+  max-height: 90vh;
+  background-color: #0b1120;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow: hidden;
+  user-select: text;
+}
+
+.import-vector-tip {
+  background: linear-gradient(135deg, rgba(8, 51, 68, 0.75), rgba(6, 78, 59, 0.4));
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.85rem;
+}
+
+.import-dropzone {
+  border: 1.5px dashed rgba(56, 189, 248, 0.45);
+  background-color: rgba(15, 23, 42, 0.75);
+  border-radius: 0.75rem;
+  padding: 0.85rem 1rem;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.import-dropzone.dragover {
+  border-color: #22d3ee;
+  background-color: rgba(8, 51, 68, 0.65);
+}
+
+.import-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+@media (max-width: 780px) {
+  .import-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.import-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 7.5rem;
+  overflow-y: auto;
+}
+
+.import-conf-high {
+  background-color: rgba(2, 44, 34, 0.75);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.5);
+}
+
+.import-conf-medium {
+  background-color: rgba(69, 26, 3, 0.75);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.import-conf-low {
+  background-color: rgba(76, 5, 25, 0.75);
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.5);
+}
+
+.import-error-box {
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background-color: rgba(76, 5, 25, 0.6);
+  border: 1px solid rgba(244, 63, 94, 0.5);
+  color: #fecdd3;
+  font-size: 13px;
+}
+
+.import-warn-box {
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.45rem;
+  background-color: rgba(69, 26, 3, 0.65);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.import-note-box {
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.45rem;
+  background-color: rgba(2, 6, 23, 0.75);
+  border: 1px solid #1e293b;
+  color: #cbd5e1;
+}
+
+.import-preview-img {
+  margin-top: 0.4rem;
+  max-height: 9rem;
+  max-width: 100%;
+  border-radius: 0.4rem;
+  border: 1px solid #334155;
+  object-fit: contain;
+  background-color: #020617;
+}
+
+.import-toggle-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.5rem;
+  background-color: rgba(8, 51, 68, 0.45);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  color: #a5f3fc;
+}
+
+/* ==========================================================================
+   骨料国标筛分表与目数/粒径速算样式
+   ========================================================================== */
+.import-mode-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  background-color: #020617;
+  border: 1px solid #1e293b;
+  border-radius: 0.7rem;
+}
+
+.import-mode-tab {
+  flex: 1 1 0%;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+  text-align: center;
+  transition: all 0.18s ease;
+  cursor: pointer;
+}
+
+.import-mode-tab:hover {
+  color: #f1f5f9;
+  background-color: rgba(30, 41, 59, 0.55);
+}
+
+.import-mode-tab.active {
+  background-color: rgba(6, 182, 212, 0.22);
+  color: #22d3ee;
+  border: 1px solid rgba(34, 211, 238, 0.45);
+}
+
+.sieve-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.sieve-table th {
+  text-align: center;
+  padding: 0.35rem 0.4rem;
+  color: #94a3b8;
+  font-weight: 600;
+  border-bottom: 1px solid #1e293b;
+  background-color: rgba(2, 6, 23, 0.6);
+  white-space: nowrap;
+}
+
+.sieve-table td {
+  text-align: center;
+  padding: 0.22rem 0.4rem;
+  border-bottom: 1px solid rgba(30, 41, 59, 0.65);
+}
+
+.sieve-input {
+  width: 78px;
+  height: 25px;
+  padding: 0 0.4rem;
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  background-color: #020617;
+  border: 1px solid #334155;
+  border-radius: 0.35rem;
+  color: #67e8f9;
+  outline: none;
+}
+
+.sieve-input:focus {
+  border-color: #22d3ee;
+}
+
+.preset-chip {
+  padding: 0.22rem 0.55rem;
+  border-radius: 0.45rem;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  background-color: #020617;
+  border: 1px solid #334155;
+  color: #cbd5e1;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.preset-chip:hover {
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.preset-chip.active {
+  background-color: rgba(6, 182, 212, 0.22);
+  border-color: #22d3ee;
+  color: #22d3ee;
+  font-weight: 700;
+}
+
+.mesh-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (max-width: 720px) {
+  .mesh-controls-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

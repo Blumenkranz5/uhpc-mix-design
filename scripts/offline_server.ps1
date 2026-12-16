@@ -25,8 +25,12 @@ $MimeTypes = @{
   '.png'  = 'image/png'
   '.jpg'  = 'image/jpeg'
   '.jpeg' = 'image/jpeg'
+  '.webp' = 'image/webp'
   '.ico'  = 'image/x-icon'
   '.wasm' = 'application/wasm'
+  '.bcmap'= 'application/octet-stream'
+  '.gz'   = 'application/gzip'
+  '.csv'  = 'text/csv; charset=utf-8'
 }
 
 $listener = $null

@@ -20,6 +20,7 @@ import {
   optimizeMultiObjectiveNSGA2,
   aggregateFiberProps
 } from '../engine/maaPackingMath.js';
+import { MaterialImportModal } from './materialImportModal.js';
 
 export class MaterialPanel {
   constructor(containerElement, store) {
@@ -38,6 +39,14 @@ export class MaterialPanel {
     this._absVolToastTimer = null;
     this._absVolFooter = typeof document !== 'undefined' ? document.getElementById('abs-vol-footer') : null;
     this._activeTab = 'mat'; // 'mat' | 'opt' | 'liq' | 'saved'
+    this._importModal = typeof document !== 'undefined'
+      ? new MaterialImportModal(this.store, created => {
+          if (created?.id) {
+            this._expandedCards.add(created.id);
+          }
+          this.render();
+        })
+      : null;
 
     this.render();
     this._bindStoreEvents();
@@ -130,7 +139,7 @@ export class MaterialPanel {
         <!-- 窗格 1：固相材料体系 (粉体 + 骨料 + 添加特种颗粒) -->
         <div id="mat-tab-pane-mat" class="space-y-3 ${this._activeTab === 'mat' ? '' : 'hidden'}">
           <!-- 胶材总量与添加颗粒入口 -->
-          <div class="flex items-center justify-between gap-2 p-2.5 bg-slate-900/80 rounded-xl border border-slate-750">
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-900/80 rounded-xl border border-slate-750">
             <div class="flex items-center gap-2">
               <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
               <span class="text-xs font-semibold text-slate-200">固相材料 (${powderEntries.length + aggregateEntries.length}种)</span>
@@ -138,14 +147,20 @@ export class MaterialPanel {
                 B<sub>act</sub>: ${totalBinder} kg/m³
               </span>
             </div>
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
               ${hasMissingPreset ? `
-                <button id="btn-restore-presets" class="h-7 px-2.5 rounded-lg border border-amber-500/40 bg-amber-950/40 text-amber-300 hover:border-amber-400 text-xs font-medium transition cursor-pointer" title="恢复已删除的常驻预设材料">
+                <button id="btn-restore-presets" class="h-7 px-2 rounded-lg border border-amber-500/40 bg-amber-950/40 text-amber-300 hover:border-amber-400 text-xs font-medium transition cursor-pointer" title="恢复已删除的常驻预设材料">
                   ↺ 恢复预设
                 </button>
               ` : ''}
-              <button id="btn-toggle-add-particle" class="h-7 px-3 rounded-lg border border-cyan-500/40 bg-cyan-950/40 text-cyan-300 hover:border-cyan-400 hover:bg-cyan-900/40 text-xs font-semibold transition flex items-center gap-1 cursor-pointer">
-                <span>${this._showAddModal ? '− 收起添加' : '+ 添加特种颗粒'}</span>
+              <button id="btn-open-import-modal" class="h-7 px-2 rounded-lg border border-emerald-500/40 bg-emerald-950/40 text-emerald-300 hover:border-emerald-400 hover:bg-emerald-900/40 text-xs font-semibold transition flex items-center gap-1 cursor-pointer" title="一键导入粒度检测报告（强烈推荐矢量 PDF，亦支持图片与 CSV）">
+                <span>📄 导入PDF/图片</span>
+              </button>
+              <button id="btn-open-agg-modal" class="h-7 px-2 rounded-lg border border-amber-500/40 bg-amber-950/40 text-amber-300 hover:border-amber-400 hover:bg-amber-900/40 text-xs font-semibold transition flex items-center gap-1 cursor-pointer" title="骨料国标筛分表录入或石英砂目数/粒径区间一键换算">
+                <span>🪨 骨料筛分/目数</span>
+              </button>
+              <button id="btn-toggle-add-particle" class="h-7 px-2 rounded-lg border border-cyan-500/40 bg-cyan-950/40 text-cyan-300 hover:border-cyan-400 hover:bg-cyan-900/40 text-xs font-semibold transition flex items-center gap-1 cursor-pointer">
+                <span>${this._showAddModal ? '− 收起' : '+ 添加颗粒'}</span>
               </button>
             </div>
           </div>
@@ -756,6 +771,11 @@ export class MaterialPanel {
               <span class="text-sm font-semibold text-slate-100 leading-snug break-words whitespace-normal" title="${mat.name}">${mat.name}</span>
               <span class="text-xs text-slate-400 font-mono ml-1.5 whitespace-nowrap">D50:${d50Label}</span>
               <span class="shape-badge ml-1" title="${morphInfo.name} · 球形度 Ψ=${shape.sphericity} · 长宽比 AR=${shape.aspectRatio} · 棱角 AI=${shape.angularity}">${morphInfo.shortName} Ψ${shape.sphericity.toFixed(2)}</span>
+              ${Array.isArray(mat.psd?.measuredCurve) && mat.psd.measuredCurve.length >= 4 ? `
+                <span class="measured-badge ml-1" title="已导入 ${mat.psd.measuredCurve.length} 点实测累计粒度分布曲线 (${mat.psd.useMeasuredCurve !== false ? '已启用实测曲线计算' : '当前使用三点拟合'})">
+                  ${mat.psd.useMeasuredCurve !== false ? `实测${mat.psd.measuredCurve.length}点` : `三点拟合`}
+                </span>
+              ` : ''}
             </div>
           </div>
 
@@ -783,6 +803,12 @@ export class MaterialPanel {
 
         ${isExpanded && mat.psd ? `
           <div class="mt-3 pt-2.5 border-t border-slate-800 space-y-2 text-xs">
+            ${Array.isArray(mat.psd.measuredCurve) && mat.psd.measuredCurve.length >= 4 ? `
+              <label class="import-toggle-banner text-[11px] cursor-pointer">
+                <input type="checkbox" data-toggle-measured-curve="${key}" class="accent-cyan-500 w-3.5 h-3.5" ${mat.psd.useMeasuredCurve !== false ? 'checked' : ''} />
+                <span>使用实测级配曲线 (${mat.psd.measuredCurve.length} 点) 参与 MAA/CPM 堆积计算</span>
+              </label>
+            ` : ''}
             <div class="grid grid-cols-3 gap-2">
               <div>
                 <span class="text-slate-400 block mb-0.5">D10 (μm)</span>
@@ -953,7 +979,21 @@ export class MaterialPanel {
       });
     });
 
-    // 5. 手动添加自定义颗粒折叠面板与提交逻辑
+    // 5. 一键导入 PDF/图片弹窗、骨料筛分/目数入口 & 手动添加自定义颗粒折叠面板
+    const btnOpenImport = this.container.querySelector('#btn-open-import-modal');
+    if (btnOpenImport && this._importModal) {
+      btnOpenImport.addEventListener('click', () => {
+        this._importModal.open('file');
+      });
+    }
+
+    const btnOpenAgg = this.container.querySelector('#btn-open-agg-modal');
+    if (btnOpenAgg && this._importModal) {
+      btnOpenAgg.addEventListener('click', () => {
+        this._importModal.open('sieve');
+      });
+    }
+
     const btnToggleAdd = this.container.querySelector('#btn-toggle-add-particle');
     if (btnToggleAdd) {
       btnToggleAdd.addEventListener('click', () => {
@@ -1089,7 +1129,15 @@ export class MaterialPanel {
       });
     });
 
-    // 9. PSD 输入参数更改
+    // 9. PSD 输入参数更改 & 实测曲线切换开关
+    this.container.querySelectorAll('[data-toggle-measured-curve]').forEach(chk => {
+      chk.addEventListener('change', e => {
+        const key = e.target.dataset.toggleMeasuredCurve;
+        this.store.toggleMaterialMeasuredCurve(key, Boolean(e.target.checked));
+        this.render();
+      });
+    });
+
     this.container.querySelectorAll('[data-psd-key]').forEach(input => {
       input.addEventListener('change', e => {
         const key = e.target.dataset.psdKey;
