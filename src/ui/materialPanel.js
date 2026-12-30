@@ -21,6 +21,7 @@ import {
   aggregateFiberProps
 } from '../engine/maaPackingMath.js';
 import { MaterialImportModal } from './materialImportModal.js';
+import { MixMarkdownModal } from './mixMarkdownModal.js';
 
 export class MaterialPanel {
   constructor(containerElement, store) {
@@ -47,6 +48,7 @@ export class MaterialPanel {
           this.render();
         })
       : null;
+    this._mdModal = typeof document !== 'undefined' ? new MixMarkdownModal(this.store) : null;
 
     this.render();
     this._bindStoreEvents();
@@ -548,9 +550,11 @@ export class MaterialPanel {
           </div>
 
           <div class="space-y-2">
-            <div class="flex items-center justify-between text-xs font-bold text-slate-200 border-b border-slate-750 pb-1 px-1">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-200 border-b border-slate-750 pb-1 px-1 gap-2">
               <span>已保存配合比列表 (${savedMixes.length})</span>
-              <span class="text-slate-400 font-normal">点击一键恢复配比</span>
+              ${savedMixes.length > 0 ? `
+                <button id="btn-export-saved-md" class="btn-saved-md-sm" title="导出已保存配合比横向对比 Markdown 表">导出汇总 MD</button>
+              ` : '<span class="text-slate-400 font-normal">点击一键恢复配比</span>'}
             </div>
             ${savedMixes.length === 0 ? `
               <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-center text-xs text-slate-400">
@@ -732,6 +736,9 @@ export class MaterialPanel {
             <div class="text-[11px] text-slate-400 font-mono">${timeStr}${mix.note ? ` · ${mix.note}` : ''}</div>
           </div>
           <div class="flex items-center gap-1.5 flex-shrink-0">
+            <button data-export-mix-md="${mix.id}" class="btn-saved-md-sm" title="导出此配合比的 Markdown 表格">
+              MD
+            </button>
             <button data-load-mix="${mix.id}" class="h-7 px-2.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500 hover:text-slate-950 font-semibold transition cursor-pointer">
               加载
             </button>
@@ -1395,6 +1402,20 @@ export class MaterialPanel {
       btn.addEventListener('click', e => {
         const id = e.currentTarget.dataset.deleteMix;
         this.store.deleteSavedMix(id);
+      });
+    });
+
+    const btnExportSavedMd = this.container.querySelector('#btn-export-saved-md');
+    if (btnExportSavedMd) {
+      btnExportSavedMd.addEventListener('click', () => {
+        if (this._mdModal) this._mdModal.open('compare');
+      });
+    }
+
+    this.container.querySelectorAll('[data-export-mix-md]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        const id = e.currentTarget.dataset.exportMixMd;
+        if (this._mdModal) this._mdModal.open('saved', id);
       });
     });
   }

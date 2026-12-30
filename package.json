@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node serve.js",
-    "test": "node test/test_math.js && node test/test_packer.js && node test/test_report_parser.js && node test/test_aggregate_helper.js"
+    "test": "node test/test_math.js && node test/test_packer.js && node test/test_report_parser.js && node test/test_aggregate_helper.js && node test/test_mix_markdown.js"
   },
   "dependencies": {
     "pdfjs-dist": "4.10.38",

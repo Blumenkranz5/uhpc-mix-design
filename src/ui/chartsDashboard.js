@@ -3,10 +3,11 @@
  * 采用 3 分段抽屉胶囊控制：
  * 1. 综合力学与指标 (4大核心堆积流变指标、28d强度与多维力学、五维强度贡献拆解、四大工程边界预警)
  * 2. 连续级配曲线 (高精对数坐标 Canvas 图表 0.02 μm ~ 10 mm，交互十字准星探针)
- * 3. 单方配比与碳本 (1m³ 单方配合比、体积分数堆叠条、隐含碳与成本清单、CSV/JSON导出)
+ * 3. 单方配比与碳本 (1m³ 单方配合比、体积分数堆叠条、隐含碳与成本清单、CSV/JSON/Markdown导出)
  */
 
 import { CURING_REGIMES, COMPACTION_REGIMES, SPECIMEN_SIZES } from '../core/constants.js';
+import { MixMarkdownModal } from './mixMarkdownModal.js';
 
 export class ChartsDashboard {
   constructor(containerElement, store) {
@@ -18,6 +19,7 @@ export class ChartsDashboard {
     this.canvasWidth = 0;
     this.canvasHeight = 0;
     this._activeTab = 'perf'; // 'perf' | 'grad' | 'mix'
+    this._mdModal = typeof document !== 'undefined' ? new MixMarkdownModal(this.store) : null;
 
     this.render();
     this._bindStoreEvents();
@@ -302,6 +304,9 @@ export class ChartsDashboard {
                 </span>
               </div>
               <div class="flex items-center gap-2">
+                <button id="btn-export-md" class="btn-export-md" title="直观表格预览并导出 Markdown 格式配合比（自动隐藏掺量为 0 的材料）">
+                  <span>导出 MD</span>
+                </button>
                 <button id="btn-export-csv" class="h-7 px-3 text-xs rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-white transition flex items-center gap-1 cursor-pointer font-semibold">
                   <span>导出 CSV</span>
                 </button>
@@ -992,8 +997,16 @@ export class ChartsDashboard {
   }
 
   _bindExportButtons() {
+    const btnMd = this.container.querySelector('#btn-export-md');
     const btnCsv = this.container.querySelector('#btn-export-csv');
     const btnJson = this.container.querySelector('#btn-export-json');
+
+    if (btnMd) {
+      btnMd.addEventListener('click', () => {
+        if (!this._mdModal) return;
+        this._mdModal.open('current');
+      });
+    }
 
     if (btnCsv) {
       btnCsv.addEventListener('click', () => {
